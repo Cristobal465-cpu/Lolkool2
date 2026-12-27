@@ -119,7 +119,7 @@ internal static class ChatInputPolicy
             return;
         }
 
-        int length = field.textArea.text.Length;
+        int length = (field.textArea.text ?? string.Empty).Length;
         int limit = field.textArea.characterLimit;
         TMP_Text counter = field.charCountText;
         counter.enableWordWrapping = false;
@@ -214,9 +214,9 @@ internal static class ChatInputPolicy
 
 internal static class ChatHistoryNavigator
 {
-    internal static void Handle(ChatController chat)
+     internal static void Handle(ChatController chat)
     {
-        if (ChatState.Count == 0)
+        if (MobileTextInput.IsMobile || ChatState.Count == 0)
         {
             return;
         }
@@ -558,7 +558,7 @@ internal static class ChatBubbleCopyHandler
     {
         if (chat == null)
             return;
-        bool right = Input.GetMouseButtonDown(1);
+        bool right = !MobileTextInput.IsMobile && Input.GetMouseButtonDown(1);
         if (!Input.GetMouseButtonDown(0) && !right) return;
 
         {
@@ -590,7 +590,7 @@ internal static class ChatBubbleCopyHandler
 
                 if (key == lastCopiedText && now - lastCopyAt < 2f) return;
 
-                GUIUtility.systemCopyBuffer = text;
+                try { GUIUtility.systemCopyBuffer = text; } catch { return; }
                 lastCopyAt = now;
                 lastCopiedText = key;
                 lastClickAt = -10f;
@@ -650,14 +650,27 @@ internal static class ClipboardBridge
 
     internal static void Run(TextBoxTMP box)
     {
-        if (box == null || !box.hasFocus) return;
+        if (MobileTextInput.IsMobile || box == null || !box.hasFocus)
+            return;
 
-        bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-        bool copy = ctrl && (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Insert));
-        bool paste = (ctrl && Input.GetKeyDown(KeyCode.V)) || (shift && Input.GetKeyDown(KeyCode.Insert));
-        bool cut = ctrl && Input.GetKeyDown(KeyCode.X);
-        bool selectAll = ctrl && Input.GetKeyDown(KeyCode.A);
+        bool copy;
+        bool paste;
+        bool cut;
+        bool selectAll;
+        try
+        {
+            bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            copy = ctrl && (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Insert));
+            paste = (ctrl && Input.GetKeyDown(KeyCode.V)) || (shift && Input.GetKeyDown(KeyCode.Insert));
+            cut = ctrl && Input.GetKeyDown(KeyCode.X);
+            selectAll = ctrl && Input.GetKeyDown(KeyCode.A);
+        }
+        catch
+        {
+            return;
+        }
+
         if ((!copy && !paste && !cut && !selectAll) || _lastFrame == Time.frameCount)
             return;
         _lastFrame = Time.frameCount;
@@ -668,11 +681,12 @@ internal static class ClipboardBridge
         }
         else if (copy)
         {
-            GUIUtility.systemCopyBuffer = box.text ?? string.Empty;
+            try { GUIUtility.systemCopyBuffer = box.text ?? string.Empty; } catch { }
         }
         else if (paste)
         {
-            string clip = GUIUtility.systemCopyBuffer;
+            string clip = string.Empty;
+            try { clip = GUIUtility.systemCopyBuffer ?? string.Empty; } catch { }
             if (!string.IsNullOrEmpty(clip))
             {
                 string cur = box.text ?? string.Empty;
@@ -694,7 +708,7 @@ internal static class ClipboardBridge
         }
         else if (cut)
         {
-            GUIUtility.systemCopyBuffer = box.text ?? string.Empty;
+            try { GUIUtility.systemCopyBuffer = box.text ?? string.Empty; } catch { }
             box.SetText(string.Empty, string.Empty);
             _selectedAll = false;
         }
@@ -702,17 +716,35 @@ internal static class ClipboardBridge
 
     internal static bool IsCharAllowed(TextBoxTMP box, ref bool result)
     {
-        if (box == null)
+        if (MobileTextInput.IsMobile || box == null)
             return true;
 
-        string comp = Input.compositionString;
+        string comp;
+        try
+        {
+            comp = Input.compositionString;
+        }
+        catch
+        {
+            return true;
+        }
+
         if (!string.IsNullOrEmpty(comp))
         {
             result = true;
             return false;
         }
 
-        string incoming = _pasting ? GUIUtility.systemCopyBuffer : Input.inputString;
+        string incoming;
+        try
+        {
+            incoming = _pasting ? GUIUtility.systemCopyBuffer : Input.inputString;
+        }
+        catch
+        {
+            return true;
+        }
+
         if (string.IsNullOrEmpty(incoming))
             return true;
 
