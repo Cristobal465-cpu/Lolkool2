@@ -33,14 +33,15 @@ public sealed partial class NocturneMenu
             Matrix4x4 m = default;
             if (scaled)
             {
-                m = GUI.matrix;
-                GUIUtility.ScaleAroundPivot(Ui.V(k, k), Ui.Mid(r));
-            }
-            int rad = Ui.Min(12, Ui.RoundToInt(r.m_Height * 0.5f));
-            if (primary)
-            {
-                Skin.Grad(r, rad, hover ? 1f : 0.9f);
-                Tc(_smallBtn, Rgb(26, 11, 20));
+                try
+                {
+                    m = GUI.matrix;
+                    GUIUtility.ScaleAroundPivot(Ui.V(k, k), Ui.Mid(r));
+                }
+                catch
+                {
+                    scaled = false;
+                }
             }
             else
             {
@@ -807,7 +808,9 @@ public sealed partial class NocturneMenu
 
     private string CustomText(Rect r, string text, string key, int max = 24, GUIStyle st = null, float pad = 10f, bool keepEndVisible = false)
     {
+        text ??= string.Empty;
         bool focused = _textFocus == key;
+
         if (NocturneStyle.Painting)
         {
             int rad = Ui.Min(13, Ui.RoundToInt(r.m_Height * 0.5f));
@@ -818,7 +821,34 @@ public sealed partial class NocturneMenu
 
         Event e = NocturneStyle.Ev;
         if (e != null && NocturneStyle.Is(EventType.MouseDown))
-            _textFocus = Ui.In(r, NocturneStyle.Mouse) ? key : (_textFocus == key ? null : _textFocus);
+        {
+            bool inside = Ui.In(r, NocturneStyle.Mouse);
+            if (inside)
+            {
+                _textFocus = key;
+                focused = true;
+                if (MobileTextInput.IsMobile && !MobileTextInput.IsActiveFor(key))
+                    MobileTextInput.Open(key, text, max);
+                e.Use();
+            }
+            else if (_textFocus == key)
+            {
+                _textFocus = null;
+                focused = false;
+                if (MobileTextInput.IsActiveFor(key))
+                    MobileTextInput.Close();
+            }
+        }
+
+        if (focused && MobileTextInput.IsMobile && MobileTextInput.IsActiveFor(key))
+        {
+            MobileTextInput.Poll(key, ref text, out _, max);
+            if (!MobileTextInput.IsActiveFor(key))
+            {
+                _textFocus = null;
+                focused = false;
+            }
+        }
 
         if (focused && e != null && NocturneStyle.Is(EventType.KeyDown))
         {
@@ -827,7 +857,8 @@ public sealed partial class NocturneMenu
             {
                 if (e.keyCode == KeyCode.V)
                 {
-                    string clip = GUIUtility.systemCopyBuffer ?? string.Empty;
+                    string clip = string.Empty;
+                    try { clip = GUIUtility.systemCopyBuffer ?? string.Empty; } catch { }
                     for (int i = 0; i < clip.Length && text.Length < max; i++)
                     {
                         char ch = clip[i];
@@ -837,7 +868,7 @@ public sealed partial class NocturneMenu
                 }
                 else
                 {
-                    GUIUtility.systemCopyBuffer = text;
+                    try { GUIUtility.systemCopyBuffer = text; } catch { }
                     if (e.keyCode == KeyCode.X)
                         text = string.Empty;
                 }
@@ -852,6 +883,9 @@ public sealed partial class NocturneMenu
             else if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
             {
                 _textFocus = null;
+                focused = false;
+                if (MobileTextInput.IsActiveFor(key))
+                    MobileTextInput.Close();
                 e.Use();
             }
             else if (e.character != '\0' && !char.IsControl(e.character) && text.Length < max)
@@ -866,17 +900,32 @@ public sealed partial class NocturneMenu
             bool caret = focused && NocturneStyle.Now % 1f < 0.5f;
             Rect textRect = Ui.R(r.m_XMin + pad, r.m_YMin, r.m_Width - pad - 8f, r.m_Height);
             GUIStyle textStyle = st != null ? st : _rowLabel;
-            if (keepEndVisible && focused)
+            string shown = caret ? text + "|" : text;
+            if (keepEndVisible && focused && textStyle != null)
             {
-                string shown = caret ? text + "|" : text;
-                float width = textStyle.CalcSize(new GUIContent(shown)).x;
-                GUI.BeginGroup(textRect);
-                GUI.Label(Ui.R(-Ui.Max(0f, width - textRect.m_Width), 0f, Ui.Max(width, textRect.m_Width), textRect.m_Height), shown, textStyle);
-                GUI.EndGroup();
+                bool grouped = false;
+                try
+                {
+                    float width = textStyle.CalcSize(new GUIContent(shown)).x;
+                    GUI.BeginGroup(textRect);
+                    grouped = true;
+                    GUI.Label(Ui.R(-Ui.Max(0f, width - textRect.m_Width), 0f, Ui.Max(width, textRect.m_Width), textRect.m_Height), shown, textStyle);
+                }
+                catch
+                {
+                    Lab(textRect, shown, textStyle);
+                }
+                finally
+                {
+                    if (grouped)
+                    {
+                        try { GUI.EndGroup(); } catch { }
+                    }
+                }
             }
             else
-                Lab(textRect, caret ? text + "|" : text, textStyle);
+                Lab(textRect, shown, textStyle);
         }
         return text;
     }
-}
+
