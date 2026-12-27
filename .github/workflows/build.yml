@@ -1,0 +1,47 @@
+name: Build NocturneMenu
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+
+      - name: Find project and restore
+        shell: pwsh
+        run: |
+          $csproj = Get-ChildItem -Filter "*Nocturne*.csproj" -Recurse | Select-Object -First 1
+          if (-not $csproj) {
+            $csproj = Get-ChildItem -Filter "*.csproj" -Recurse | Select-Object -First 1
+          }
+          if (-not $csproj) {
+            throw "No se encontró ningún archivo .csproj en el repositorio."
+          }
+          Write-Host "Proyecto encontrado: $($csproj.FullName)"
+          "CSPROJ=$($csproj.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          dotnet restore "$($csproj.FullName)"
+
+      - name: Build (Release)
+        shell: pwsh
+        run: |
+          dotnet build "$env:CSPROJ" -c Release --no-restore -o ./artifacts
+
+      - name: Upload DLL artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NocturneMenu-DLL
+          path: ./artifacts/*.dll
+          if-no-files-found: error
