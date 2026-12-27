@@ -97,7 +97,14 @@ jobs:
       - name: Build (Release)
         shell: pwsh
         run: |
-          dotnet build "$env:CSPROJ" -c Release --no-restore "-p:GameRefsDir=$env:GAME_REFS_DIR" -o ./artifacts
+          dotnet build "$env:CSPROJ" -c Release --no-restore "-p:GameRefsDir=$env:GAME_REFS_DIR"
+          New-Item -ItemType Directory -Force -Path ./artifacts | Out-Null
+          $outDir = Join-Path (Split-Path $env:CSPROJ -Parent) "bin/Release"
+          $outDll = Get-ChildItem -Path $outDir -Filter "NocturneMenu.dll" -Recurse | Select-Object -First 1
+          if (-not $outDll) {
+            throw "No se encontró NocturneMenu.dll en $outDir"
+          }
+          Copy-Item -Path $outDll.FullName -Destination ./artifacts/NocturneMenu.dll -Force
 
       - name: Upload DLL artifact
         uses: actions/upload-artifact@v4
