@@ -928,4 +928,4 @@ public sealed partial class NocturneMenu
         }
         return text;
     }
-
+}
