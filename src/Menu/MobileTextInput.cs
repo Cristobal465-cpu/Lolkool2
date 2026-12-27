@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace NocturneMenu
+namespace Nocturne
 {
     public static class MobileTextInput
     {
