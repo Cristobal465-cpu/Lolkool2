@@ -58,6 +58,8 @@ public sealed partial class NocturneMenu
             if (scaled)
                 GUI.matrix = m;
         }
+
+        return Btn(r);
     }
 
     private int Stepper(Rect r, string key, int value, int min, int max, int step, string suffix)
