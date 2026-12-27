@@ -43,6 +43,12 @@ public sealed partial class NocturneMenu
                     scaled = false;
                 }
             }
+            int rad = Ui.Min(12, Ui.RoundToInt(r.m_Height * 0.5f));
+            if (primary)
+            {
+                Skin.Grad(r, rad, hover ? 1f : 0.9f);
+                Tc(_smallBtn, Rgb(26, 11, 20));
+            }
             else
             {
                 Skin.Plate(r, Ui.Min(9, rad), col, hover);
@@ -52,9 +58,6 @@ public sealed partial class NocturneMenu
             if (scaled)
                 GUI.matrix = m;
         }
-
-        return Btn(r);
-    }
 
     private int Stepper(Rect r, string key, int value, int min, int max, int step, string suffix)
     {
