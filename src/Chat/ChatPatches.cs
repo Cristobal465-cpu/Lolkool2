@@ -1417,6 +1417,27 @@ internal static class NocturneCharAllowPatch
     {
         return ClipboardBridge.IsCharAllowed(__instance, ref __result);
     }
+
+    [HarmonyPriority(Priority.Last)]
+    public static void Postfix(TextBoxTMP __instance, [HarmonyArgument(0)] char ch, ref bool __result)
+    {
+        if (!MobileTextInput.IsMobile || __result || __instance == null)
+            return;
+
+        if (ch == '\0' || ch == '\b' || ch == '\r' || ch == '\n' || char.IsControl(ch))
+            return;
+
+        if (!NocturneConfig.ChatColorTags.Value && (ch == '>' || ch == '<' || ch == '['))
+            return;
+
+        var cat = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch);
+        bool isAccentOrLetter = char.IsLetter(ch)
+            || cat == System.Globalization.UnicodeCategory.NonSpacingMark
+            || ch == '¿' || ch == '¡';
+
+        if (__instance.allowAllCharacters || isAccentOrLetter)
+            __result = true;
+    }
 }
 
 internal static class ChatBubbleSenderDecorator
