@@ -77,7 +77,7 @@ namespace Nocturne
 
             try
             {
-                string typed = _keyboard.text ?? string.Empty;
+                string typed = (_keyboard.text ?? string.Empty).Normalize(System.Text.NormalizationForm.FormC);
                 if (maxLength > 0 && typed.Length > maxLength)
                     typed = typed.Substring(0, maxLength);
 
